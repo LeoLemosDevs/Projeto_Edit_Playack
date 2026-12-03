@@ -202,13 +202,49 @@ export const DEFAULT_LYRIC_STYLE: LyricStyle = {
   },
 };
 
+export interface TimelineSegment {
+  id: string;
+  sourceStart: number;
+  sourceEnd: number;
+}
+
 export const FONT_OPTIONS = [
+  { label: 'Bangers (HQ / Impacto)', value: 'Bangers' },
   { label: 'Montserrat (Moderna)', value: 'Montserrat' },
   { label: 'Poppins (Limpa)', value: 'Poppins' },
-  { label: 'Bebas Neue (Impacto)', value: 'Bebas Neue' },
+  { label: 'Anton (YouTube / Reels)', value: 'Anton' },
+  { label: 'Bebas Neue (Pôster)', value: 'Bebas Neue' },
   { label: 'Oswald (Condensada)', value: 'Oswald' },
+  { label: 'Archivo Black (Pesada)', value: 'Archivo Black' },
+  { label: 'Titan One (Arredondada)', value: 'Titan One' },
+  { label: 'Lilita One (Divertida)', value: 'Lilita One' },
+  { label: 'Luckiest Guy (Cartoon)', value: 'Luckiest Guy' },
+  { label: 'Fredoka (Suave)', value: 'Fredoka' },
+  { label: 'Kanit (Dinâmica)', value: 'Kanit' },
+  { label: 'Barlow Condensed (Fina Alta)', value: 'Barlow Condensed' },
+  { label: 'Teko (Esportiva)', value: 'Teko' },
+  { label: 'Righteous (Futurista)', value: 'Righteous' },
+  { label: 'Russo One (Gamer / Tech)', value: 'Russo One' },
+  { label: 'Black Ops One (Militar)', value: 'Black Ops One' },
+  { label: 'Permanent Marker (Marcador)', value: 'Permanent Marker' },
   { label: 'Roboto (Versátil)', value: 'Roboto' },
   { label: 'Inter (Clássica)', value: 'Inter' },
-  { label: 'Playfair Display (Elegante)', value: 'Playfair Display' },
-  { label: 'Lobster (Cursiva)', value: 'Lobster' },
+  { label: 'Open Sans (Legível)', value: 'Open Sans' },
+  { label: 'Lato (Equilibrada)', value: 'Lato' },
+  { label: 'Raleway (Elegante Fina)', value: 'Raleway' },
+  { label: 'Nunito (Amigável)', value: 'Nunito' },
+  { label: 'Rubik (Geométrica)', value: 'Rubik' },
+  { label: 'Work Sans (Editorial)', value: 'Work Sans' },
+  { label: 'DM Sans (Minimalista)', value: 'DM Sans' },
+  { label: 'Plus Jakarta Sans (UI Pro)', value: 'Plus Jakarta Sans' },
+  { label: 'Space Grotesk (Moderna Tech)', value: 'Space Grotesk' },
+  { label: 'Syne (Artística)', value: 'Syne' },
+  { label: 'Ubuntu (Urbana)', value: 'Ubuntu' },
+  { label: 'Playfair Display (Serifa Luxo)', value: 'Playfair Display' },
+  { label: 'Cinzel (Cinema / Épica)', value: 'Cinzel' },
+  { label: 'Merriweather (Clássica Serifa)', value: 'Merriweather' },
+  { label: 'Lobster (Cursiva Retrô)', value: 'Lobster' },
+  { label: 'Pacifico (Manuscrita Praia)', value: 'Pacifico' },
+  { label: 'Dancing Script (Caligrafia)', value: 'Dancing Script' },
+  { label: 'Caveat (Escrita à Mão)', value: 'Caveat' },
 ];

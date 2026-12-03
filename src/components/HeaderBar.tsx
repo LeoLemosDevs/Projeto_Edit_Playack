@@ -4,9 +4,11 @@ import {
   FileText,
   Film,
   Monitor,
+  Redo2,
   Smartphone,
-  Upload,
   Sparkles,
+  Undo2,
+  Upload,
 } from 'lucide-react';
 import {
   RESOLUTIONS,
@@ -19,6 +21,10 @@ interface HeaderBarProps {
   onAspectRatioChange: (ratio: AspectRatio) => void;
   resolution: ResolutionKey;
   onResolutionChange: (res: ResolutionKey) => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
   onImportSrt: (file: File) => void;
   onExportSrt: () => void;
   onOpenExportVideo: () => void;
@@ -30,6 +36,10 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   onAspectRatioChange,
   resolution,
   onResolutionChange,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
   onImportSrt,
   onExportSrt,
   onOpenExportVideo,
@@ -54,8 +64,29 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
         </div>
       </div>
 
-      {/* Format & Resolution Controls */}
+      {/* Format, Resolution & Undo/Redo Controls */}
       <div className="flex items-center gap-2.5">
+        <div className="flex items-center bg-zinc-900 border border-zinc-800 rounded-lg p-0.5">
+          <button
+            type="button"
+            onClick={onUndo}
+            disabled={!canUndo}
+            className="p-1.5 rounded-md text-zinc-300 hover:text-white hover:bg-zinc-800 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            title="Desfazer (Ctrl+Z)"
+          >
+            <Undo2 className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={onRedo}
+            disabled={!canRedo}
+            className="p-1.5 rounded-md text-zinc-300 hover:text-white hover:bg-zinc-800 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            title="Refazer (Ctrl+Y)"
+          >
+            <Redo2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
         <div
           className="flex items-center bg-zinc-900 border border-zinc-800 rounded-lg p-0.5"
           title="Formato do vídeo"

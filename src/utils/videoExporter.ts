@@ -7,14 +7,17 @@ import {
   type LyricStyle,
   type OverlayElement,
   type ResolutionKey,
+  type TimelineSegment,
 } from '../types/karaoke';
 import { renderKaraokeFrame } from './karaokeRenderer';
+import { getEditedDuration } from './timeline';
 
 export interface ExportVideoOptions {
   aspectRatio: AspectRatio;
   resolution: ResolutionKey;
   audioUrl: string | null;
   duration: number;
+  segments: TimelineSegment[];
   lines: LyricLine[];
   style: LyricStyle;
   overlays: OverlayElement[];
@@ -62,6 +65,7 @@ export async function exportKaraokeVideo(
     resolution,
     audioUrl,
     duration,
+    segments,
     lines,
     style,
     overlays,
@@ -214,6 +218,12 @@ export async function exportKaraokeVideo(
       throw new DOMException('Exportação cancelada', 'AbortError');
     }
 
+    const activeSegments: TimelineSegment[] =
+      segments.length > 0
+        ? segments
+        : [{ id: 'full', sourceStart: 0, sourceEnd: totalDuration }];
+    const editedTotalDuration = Math.max(0.1, getEditedDuration(activeSegments));
+
     recorder.start(500);
     if (exportVideoBg) {
       await exportVideoBg.play().catch(() => {});
@@ -221,11 +231,15 @@ export async function exportKaraokeVideo(
     for (const v of exportOverlayVideos) {
       await v.play().catch(() => {});
     }
+
+    let segIdx = 0;
+    let accumulatedEdited = 0;
+    let segStartWall = performance.now();
+
     if (exportAudio) {
+      exportAudio.currentTime = activeSegments[0].sourceStart;
       await exportAudio.play();
     }
-
-    const startWallTime = performance.now();
 
     await new Promise<void>((resolve, reject) => {
       let rafId = 0;
@@ -243,15 +257,23 @@ export async function exportKaraokeVideo(
       const tick = () => {
         if (signal?.aborted) return;
 
-        const currentTime = exportAudio
+        const seg = activeSegments[segIdx];
+        if (!seg) {
+          onProgress(100, editedTotalDuration);
+          signal?.removeEventListener('abort', onAbort);
+          resolve();
+          return;
+        }
+
+        const sourceTime = exportAudio
           ? exportAudio.currentTime
-          : (performance.now() - startWallTime) / 1000;
+          : seg.sourceStart + (performance.now() - segStartWall) / 1000;
 
         renderKaraokeFrame({
           ctx,
           width,
           height,
-          currentTime,
+          currentTime: sourceTime,
           duration: totalDuration,
           lines,
           style,
@@ -263,21 +285,38 @@ export async function exportKaraokeVideo(
           backgroundVideo: exportVideoBg,
         });
 
-        const pct = Math.min(
-          99,
-          (currentTime / Math.max(0.1, totalDuration)) * 100
+        const currentInSeg = Math.max(0, sourceTime - seg.sourceStart);
+        const editedNow = Math.min(
+          editedTotalDuration,
+          accumulatedEdited + currentInSeg
         );
-        onProgress(pct, currentTime);
+        const pct = Math.min(99, (editedNow / editedTotalDuration) * 100);
+        onProgress(pct, editedNow);
 
-        const finished = exportAudio
-          ? exportAudio.ended || currentTime >= totalDuration - 0.05
-          : currentTime >= totalDuration;
+        const segFinished =
+          sourceTime >= seg.sourceEnd - 0.03 ||
+          Boolean(exportAudio && exportAudio.ended);
 
-        if (finished) {
-          onProgress(100, totalDuration);
-          signal?.removeEventListener('abort', onAbort);
-          resolve();
-          return;
+        if (segFinished) {
+          accumulatedEdited += Math.max(0, seg.sourceEnd - seg.sourceStart);
+          segIdx += 1;
+
+          if (segIdx >= activeSegments.length) {
+            onProgress(100, editedTotalDuration);
+            signal?.removeEventListener('abort', onAbort);
+            resolve();
+            return;
+          }
+
+          const nextSeg = activeSegments[segIdx];
+          if (exportAudio) {
+            exportAudio.currentTime = nextSeg.sourceStart;
+            if (exportAudio.paused) {
+              void exportAudio.play().catch(() => {});
+            }
+          } else {
+            segStartWall = performance.now();
+          }
         }
 
         rafId = requestAnimationFrame(tick);

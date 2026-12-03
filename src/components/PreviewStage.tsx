@@ -18,14 +18,20 @@ import type {
   LyricStyle,
   NormalizedBox,
   OverlayElement,
+  TimelineSegment,
 } from '../types/karaoke';
 import { renderKaraokeFrame } from '../utils/karaokeRenderer';
 import { formatTimeDisplay } from '../utils/srt';
+import { getEditedDuration } from '../utils/timeline';
+import { TimelineEditor } from './TimelineEditor';
 
 interface PreviewStageProps {
   aspectRatio: AspectRatio;
-  currentTime: number;
-  duration: number;
+  currentTime: number; // source time
+  editedCurrentTime: number;
+  duration: number; // source duration
+  segments: TimelineSegment[];
+  selectedSegmentId: string | null;
   isPlaying: boolean;
   volume: number;
   isMuted: boolean;
@@ -44,9 +50,14 @@ interface PreviewStageProps {
   onSelectElement: (id: string | null) => void;
   onUpdateLyricsBox: (box: NormalizedBox) => void;
   onUpdateOverlayBox: (id: string, box: NormalizedBox) => void;
+  onDragStartSnapshot: () => void;
+  onSelectSegment: (id: string) => void;
+  onSeekEdited: (editedTime: number) => void;
+  onSplitAtPlayhead: () => void;
+  onDeleteSelectedSegment: () => void;
+  onResetSegments: () => void;
   onTogglePlay: () => void;
   onRestart: () => void;
-  onSeek: (time: number) => void;
   onVolumeChange: (val: number) => void;
   onToggleMute: () => void;
   onPlaybackRateChange: (rate: number) => void;
@@ -66,7 +77,10 @@ type DragAction =
 export const PreviewStage: React.FC<PreviewStageProps> = ({
   aspectRatio,
   currentTime,
+  editedCurrentTime,
   duration,
+  segments,
+  selectedSegmentId,
   isPlaying,
   volume,
   isMuted,
@@ -85,9 +99,14 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
   onSelectElement,
   onUpdateLyricsBox,
   onUpdateOverlayBox,
+  onDragStartSnapshot,
+  onSelectSegment,
+  onSeekEdited,
+  onSplitAtPlayhead,
+  onDeleteSelectedSegment,
+  onResetSegments,
   onTogglePlay,
   onRestart,
-  onSeek,
   onVolumeChange,
   onToggleMute,
   onPlaybackRateChange,
@@ -199,6 +218,7 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
   const startMove = (e: React.PointerEvent, id: string, orig: NormalizedBox) => {
     e.stopPropagation();
     onSelectElement(id);
+    onDragStartSnapshot();
     dragRef.current = {
       kind: 'move',
       id,
@@ -216,6 +236,7 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
   ) => {
     e.stopPropagation();
     onSelectElement(id);
+    onDragStartSnapshot();
     dragRef.current = {
       kind: 'resize',
       corner,
@@ -226,7 +247,7 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
     };
   };
 
-  const effectiveDuration = Math.max(duration, 1);
+  const editedDuration = Math.max(0.1, getEditedDuration(segments));
 
   const interactiveBoxes: Array<{
     id: string;
@@ -373,54 +394,10 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
         </div>
       </div>
 
-      {/* Transport & Timeline Controls */}
-      <div className="shrink-0 border-t border-zinc-800/80 bg-zinc-950/90 px-4 py-3 space-y-2.5">
-        <div className="flex items-center gap-3">
-          <span className="text-[11px] font-mono text-zinc-400 w-16 text-right shrink-0">
-            {formatTimeDisplay(currentTime)}
-          </span>
-
-          <div className="relative flex-1 h-5 flex items-center group">
-            <div className="absolute inset-x-0 h-1.5 bg-zinc-800 rounded-full overflow-hidden pointer-events-none">
-              <div
-                className="h-full bg-gradient-to-r from-violet-500 to-fuchsia-500 transition-all duration-75"
-                style={{
-                  width: `${Math.min(100, (currentTime / effectiveDuration) * 100)}%`,
-                }}
-              />
-            </div>
-
-            {lines.map((line) => {
-              if (line.startTime === null || duration <= 0) return null;
-              const leftPct = Math.min(100, (line.startTime / duration) * 100);
-              return (
-                <div
-                  key={line.id}
-                  className="absolute w-0.5 h-2.5 bg-amber-400/70 rounded-full pointer-events-none"
-                  style={{ left: `${leftPct}%` }}
-                />
-              );
-            })}
-
-            <input
-              type="range"
-              min={0}
-              max={effectiveDuration}
-              step={0.05}
-              value={Math.min(currentTime, effectiveDuration)}
-              onChange={(e) => onSeek(Number(e.target.value))}
-              className="relative w-full h-5 opacity-0 cursor-pointer z-10"
-              title="Linha do tempo"
-            />
-          </div>
-
-          <span className="text-[11px] font-mono text-zinc-500 w-16 shrink-0">
-            {formatTimeDisplay(duration)}
-          </span>
-        </div>
-
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2 w-36">
+      {/* Transport & CapCut Timeline Controls */}
+      <div className="shrink-0 border-t border-zinc-800/80 bg-zinc-950/90">
+        <div className="px-4 py-2.5 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2 w-40">
             <button
               type="button"
               onClick={onToggleMute}
@@ -444,7 +421,11 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
             />
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
+            <span className="text-[11px] font-mono text-zinc-400 w-16 text-right">
+              {formatTimeDisplay(editedCurrentTime)}
+            </span>
+
             <button
               type="button"
               onClick={onRestart}
@@ -457,7 +438,7 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
             <button
               type="button"
               onClick={onTogglePlay}
-              className="w-10 h-10 rounded-full bg-white text-zinc-950 hover:bg-zinc-200 flex items-center justify-center shadow-lg transition-transform active:scale-95 cursor-pointer"
+              className="w-9 h-9 rounded-full bg-white text-zinc-950 hover:bg-zinc-200 flex items-center justify-center shadow-lg transition-transform active:scale-95 cursor-pointer"
               title={isPlaying ? 'Pausar' : 'Reproduzir'}
             >
               {isPlaying ? (
@@ -467,14 +448,18 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
               )}
             </button>
 
+            <span className="text-[11px] font-mono text-zinc-500 w-16">
+              {formatTimeDisplay(editedDuration)}
+            </span>
+
             {!hasAudio && (
-              <span className="text-[11px] text-amber-400/90 hidden md:inline ml-2">
-                Sem áudio (usando timer)
+              <span className="text-[11px] text-amber-400/90 hidden xl:inline">
+                Sem áudio (timer)
               </span>
             )}
           </div>
 
-          <div className="flex items-center justify-end gap-1.5 w-36">
+          <div className="flex items-center justify-end gap-1.5 w-40">
             <Gauge className="w-3.5 h-3.5 text-zinc-500" />
             <select
               value={playbackRate}
@@ -489,6 +474,19 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
             </select>
           </div>
         </div>
+
+        <TimelineEditor
+          segments={segments}
+          selectedSegmentId={selectedSegmentId}
+          editedCurrentTime={editedCurrentTime}
+          sourceDuration={duration}
+          lines={lines}
+          onSelectSegment={onSelectSegment}
+          onSeekEdited={onSeekEdited}
+          onSplitAtPlayhead={onSplitAtPlayhead}
+          onDeleteSelectedSegment={onDeleteSelectedSegment}
+          onResetSegments={onResetSegments}
+        />
       </div>
     </main>
   );
